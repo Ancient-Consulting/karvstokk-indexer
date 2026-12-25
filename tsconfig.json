@@ -37,5 +37,5 @@
 
     "types": ["node"]
   },
-  "include": ["src"]
+  "include": ["src", "test", "*.ts"]
 }

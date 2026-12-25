@@ -20,27 +20,33 @@ import { encodePacked, keccak256 } from "viem";
 
 import { RESOLVER, SCHEMAS } from "./schemas.ts";
 
-let failed = 0;
+const verify = () => {
+  let failed = 0;
 
-for (const s of SCHEMAS) {
-  const derived = keccak256(
-    encodePacked(
-      ["string", "address", "bool"],
-      [s.schema, RESOLVER, s.revocable],
-    ),
-  );
-  const ok = derived === s.uid;
-  if (!ok) failed++;
-  console.log(`${ok ? "ok  " : "FAIL"} ${s.name.padEnd(22)} ${derived}`);
-  if (!ok) console.log(`     recorded: ${s.uid}`);
-}
+  for (const s of SCHEMAS) {
+    const derived = keccak256(
+      encodePacked(
+        ["string", "address", "bool"],
+        [s.schema, RESOLVER, s.revocable],
+      ),
+    );
+    const ok = derived === s.uid;
+    if (!ok) failed++;
+    console.log(`${ok ? "ok  " : "FAIL"} ${s.name.padEnd(22)} ${derived}`);
+    if (!ok) console.log(`     recorded: ${s.uid}`);
+  }
 
-if (failed) {
-  console.error(
-    `\n${failed} UID mismatch(es). Either a schema string changed (which means ` +
-      `a new schema, a new UID, and an ADR) or the recorded UID is wrong.`,
-  );
-  process.exit(1);
-}
+  if (failed) {
+    console.error(
+      `\n${failed} UID mismatch(es). Either a schema string changed (which means ` +
+        `a new schema, a new UID, and an ADR) or the recorded UID is wrong.`,
+    );
+    process.exit(1);
+  }
 
-console.log(`\nAll ${SCHEMAS.length} UIDs match. Resolver ${RESOLVER}.`);
+  console.log(`\nAll ${SCHEMAS.length} UIDs match. Resolver ${RESOLVER}.`);
+};
+
+// Ponder loads every file in `src/` as if it held handlers. Only a direct run
+// may print, or end the process.
+if (import.meta.main) verify();

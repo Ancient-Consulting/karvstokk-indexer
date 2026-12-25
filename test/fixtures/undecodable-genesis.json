@@ -1,0 +1,41 @@
+{
+  "rule": "Data that doesn't decode against the schema is not valid.",
+  "events": [
+    {
+      "uid": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "attester": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "recipient": "0x0000000000000000000000000000000000000000",
+      "refUID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "time": "1700000020",
+      "expirationTime": "0",
+      "revocable": true,
+      "data": "0x",
+      "block": "10",
+      "logIndex": 0
+    },
+    {
+      "uid": "0x0000000000000000000000000000000000000000000000000000000000000002",
+      "attester": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "recipient": "0x0000000000000000000000000000000000000000",
+      "refUID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "time": "1700000022",
+      "expirationTime": "0",
+      "revocable": true,
+      "data": "0xdeadbeef",
+      "block": "11",
+      "logIndex": 0
+    }
+  ],
+  "judgments": [
+    {
+      "uid": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "valid": false,
+      "reason": "undecodable-data"
+    },
+    {
+      "uid": "0x0000000000000000000000000000000000000000000000000000000000000002",
+      "valid": false,
+      "reason": "undecodable-data"
+    }
+  ]
+}

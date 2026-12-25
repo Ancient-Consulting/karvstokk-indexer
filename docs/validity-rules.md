@@ -2,15 +2,17 @@
 
 > ## PRE-RELEASE — rules not yet authoritative
 >
-> These rules are **not yet implemented and not yet stable**. They describe the
-> intended behaviour of an indexer whose handlers do not exist in this
-> repository at the time of writing, so there is nothing here to verify against
-> and nothing here to build against. They may change without notice, without a
+> These rules are **not yet stable**. The rules for a `ProfileGenesis` are
+> implemented here; those for bindings, signatures and completion are not, and
+> describe intended behaviour. Any of them may change without notice, without a
 > migration note, and without a version bump.
 >
-> They become authoritative at **M3**, when the Profile-replay handlers land and
-> this header is removed. Until that happens, treat this document as a statement
-> of intent by its authors, not as a specification anyone is entitled to rely on.
+> This header comes off the Profile and signature rules **when production's
+> indexer comes up**, not when their handlers land. Completion (Rule 4) keeps it
+> until it is built. After that, any change to a published rule is a dated entry
+> in this document, saying whether it alters a past judgment. Until then, treat
+> this document as a statement of intent, not as a specification anyone is
+> entitled to rely on.
 
 ## What this document is
 
@@ -56,6 +58,52 @@ That is the intended behaviour, not an oversight. The alternative — cascading,
 retroactive invalidation — means one compromised key retroactively destroys the
 entire authority tree it ever touched. It would make key rotation unusable and
 erase honestly-made history.
+
+## Two words, and what "first" means
+
+The indexer calls an attestation **valid** or **not valid**. "Admitted" is a
+different word, kept for a signature that holds a paid slot (Rule 4).
+
+Every attestation in a block has the same `time`. Wherever a rule says "first"
+or "at its own `time`", events are ordered by **block, and then by log position
+within the block**.
+
+## Profile genesis — one Profile per founding address
+
+A `ProfileGenesis` creates a Profile, and its UID is the Profile's identity.
+**An address's first valid `ProfileGenesis` is its only Profile, for good.**
+
+- Later ones from the same address are not valid (`account-already-founded`).
+- Revoking the first does not free the address. Someone who wants another
+  Profile uses another account.
+- Only the address that attested the genesis is used up. One that a binding adds
+  to a Profile can still found its own: a binding needs no consent from the
+  address it names, so otherwise a stranger could use up your address first.
+
+Three faults make a genesis not valid:
+
+| Reason given | Fault |
+|---|---|
+| `has-expiry` | It has an expiry. Its authority would lapse with nothing on chain to mark it. |
+| `not-revocable` | It can't be revoked, so its founder could never retire it. |
+| `undecodable-data` | Its data doesn't decode against the schema. |
+
+The faults are checked in that order, before asking whether the address already
+has a Profile, and the first that applies is the reason given.
+
+**A faulty genesis does not use up its address.** The next one can still be its
+first valid one.
+
+**Any other oddity is ignored**, such as a recipient or a `refUID` on a genesis.
+
+**Attestations that are not valid are kept, with the reason**, so that anyone
+checking can see one was judged and not missed.
+
+What a Profile says about itself (its name, authority, website and ENS name) is
+a claim. A valid genesis means the claim was made, not that it is true.
+
+In code: `judgeGenesis` in [`src/judge.ts`](../src/judge.ts). The cases, as data:
+[`test/fixtures/`](../test/fixtures).
 
 ## Rule 1 — ProfileBinding validity, as-of the binding's time
 
@@ -140,7 +188,7 @@ split.
 - **Anything from the gate service.** No endpoints, no capability-token logic, no
   secrets. It is in a separate repository so that this absence is structural
   rather than a matter of discipline.
-- **Conformance test vectors.** A small golden-fixture suite arrives with the
-  handlers at M3. Generated language-agnostic conformance vectors are a
+- **Conformance test vectors.** There is a small golden-fixture suite, which
+  grows with the handlers. Generated language-agnostic conformance vectors are a
   post-v1 upgrade, designed to be additive rather than a rewrite.
 - **Multi-chain semantics.** Each Karvstokk deployment indexes exactly one chain.
