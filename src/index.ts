@@ -4,7 +4,7 @@
  * and undoes what a reorg removes.
  */
 import { ponder } from "ponder:registry";
-import { founder, genesis } from "ponder:schema";
+import { attestation as attestations, founder } from "ponder:schema";
 
 import { judgeGenesis } from "./judge.ts";
 import {
@@ -49,21 +49,21 @@ ponder.on("EAS:Attested", async ({ event, context }) => {
     throw new Error(`the RPC provider has no attestation ${uid} at its block`);
   }
 
-  const { attester, data } = attestation;
-  const founded = await context.db.find(founder, { address: attester });
-  const judgment = judgeGenesis(attestation, founded !== null);
+  const judgment = await judgeGenesis(attestation, {
+    has: async (address) =>
+      (await context.db.find(founder, { address })) !== null,
+    add: async (address, profileUid) => {
+      await context.db.insert(founder).values({ address, profileUid });
+    },
+  });
 
-  await context.db.insert(genesis).values({
+  await context.db.insert(attestations).values({
     uid,
-    attester,
-    data,
+    schema: "ProfileGenesis",
+    attester: attestation.attester,
+    data: attestation.data,
     reason: judgment.valid ? null : judgment.reason,
     time: attestation.time,
     block: event.block.number,
   });
-  if (judgment.valid) {
-    await context.db
-      .insert(founder)
-      .values({ address: attester, profileUid: uid });
-  }
 });

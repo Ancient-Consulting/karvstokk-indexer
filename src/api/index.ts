@@ -10,29 +10,35 @@
  */
 import { eq } from "ponder";
 import { db } from "ponder:api";
-import { genesis } from "ponder:schema";
-import { Hono } from "hono";
-import { getAddress, type Hex } from "viem";
+import { attestation } from "ponder:schema";
+import { Hono, type MiddlewareHandler } from "hono";
+import { getAddress, type Hex, isHash } from "viem";
 
 import { decodeClaims } from "../judge.ts";
 
 const app = new Hono();
 
+const requireUid: MiddlewareHandler = async (c, next) =>
+  isHash(c.req.param("uid") ?? "")
+    ? next()
+    : c.json({ error: "malformed-uid" }, 400);
+
+app.use("/profiles/:uid", requireUid);
+app.use("/attestations/:uid", requireUid);
+
 const find = async (uid: string) => {
   const [row] = await db
     .select()
-    .from(genesis)
-    .where(eq(genesis.uid, uid.toLowerCase() as Hex));
+    .from(attestation)
+    .where(eq(attestation.uid, uid.toLowerCase() as Hex));
   return row;
 };
 
-const isUid = (value: string) => /^0x[0-9a-f]{64}$/i.test(value);
-
 app.get("/profiles/:uid", async (c) => {
-  const uid = c.req.param("uid");
-  if (!isUid(uid)) return c.json({ error: "malformed-uid" }, 400);
-  const row = await find(uid);
-  if (!row || row.reason !== null) return c.json({ error: "not-found" }, 404);
+  const row = await find(c.req.param("uid"));
+  if (row?.schema !== "ProfileGenesis" || row.reason !== null) {
+    return c.json({ error: "not-found" }, 404);
+  }
   return c.json({
     uid: row.uid,
     foundingAddress: getAddress(row.attester),
@@ -44,14 +50,12 @@ app.get("/profiles/:uid", async (c) => {
 });
 
 app.get("/attestations/:uid", async (c) => {
-  const uid = c.req.param("uid");
-  if (!isUid(uid)) return c.json({ error: "malformed-uid" }, 400);
-  const row = await find(uid);
+  const row = await find(c.req.param("uid"));
   if (!row) return c.json({ error: "not-found" }, 404);
-  const judged = { uid: row.uid, schema: "ProfileGenesis" };
-  return row.reason === null
-    ? c.json({ ...judged, valid: true })
-    : c.json({ ...judged, valid: false, reason: row.reason });
+  const { uid, schema, reason } = row;
+  return reason === null
+    ? c.json({ uid, schema, valid: true })
+    : c.json({ uid, schema, valid: false, reason });
 });
 
 export default app;

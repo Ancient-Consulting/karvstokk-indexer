@@ -18,6 +18,8 @@ export default createConfig({
       // What the public endpoint allows. Stated rather than left for Ponder to
       // discover, which it does by reading error messages.
       ethGetLogsBlockRange: 2000,
+      // One block every two seconds. Asking more often re-reads the same one.
+      pollingInterval: 2000,
     },
   },
   contracts: {

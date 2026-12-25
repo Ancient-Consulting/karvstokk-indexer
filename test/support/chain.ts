@@ -14,8 +14,10 @@ import {
   parseEventLogs,
   publicActions,
   walletActions,
+  zeroHash,
 } from "viem";
 import { baseSepolia } from "viem/chains";
+import { vi } from "vitest";
 
 import {
   EAS,
@@ -32,21 +34,6 @@ const artifact = (name: string): { abi: Abi; bytecode: Hex } =>
   require(
     `@ethereum-attestation-service/eas-contracts/artifacts/contracts/${name}.sol/${name}.json`,
   );
-
-/** Poll until `probe` returns something, or fail after `timeout` ms. */
-export const until = async <T>(
-  what: string,
-  probe: () => Promise<T | undefined | false>,
-  timeout = 60_000,
-): Promise<T> => {
-  const deadline = Date.now() + timeout;
-  for (;;) {
-    const result = await probe().catch(() => undefined);
-    if (result) return result;
-    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
-    await new Promise((r) => setTimeout(r, 200));
-  }
-};
 
 /** End a child and wait for it, so no test run leaves a process behind. */
 export const stop = async (child: ChildProcess | undefined) => {
@@ -91,7 +78,7 @@ export const startChain = async (
   const mined = (hash: Hex) => client.waitForTransactionReceipt({ hash });
 
   try {
-    await until("anvil", () => client.getChainId());
+    await vi.waitFor(() => client.getChainId(), { timeout: 20_000 });
     const accounts = await client.getAddresses();
     const deployer = accounts[0]!;
 
@@ -138,7 +125,7 @@ export const startChain = async (
         recipient: RESOLVER,
         expirationTime: r.expirationTime ?? 0n,
         revocable: r.revocable ?? true,
-        refUID: `0x${"0".repeat(64)}`,
+        refUID: zeroHash,
         data: r.data,
         value: 0n,
       }));

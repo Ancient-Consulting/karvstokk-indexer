@@ -15,19 +15,13 @@ import { byName } from "./schemas.ts";
 
 const GENESIS_PARAMETERS = parseAbiParameters(byName("ProfileGenesis").schema);
 
-/** The parts of a ProfileGenesis attestation that decide whether it is valid. */
+/** A ProfileGenesis as attested. */
 export interface Genesis {
   readonly uid: Hex;
   readonly attester: Address;
   readonly expirationTime: bigint;
   readonly revocable: boolean;
   readonly data: Hex;
-}
-
-/** A genesis with its place in the chain. */
-export interface GenesisEvent extends Genesis {
-  readonly block: bigint;
-  readonly logIndex: number;
 }
 
 /** What the founder says about themselves. Claims, not verified facts. */
@@ -45,12 +39,18 @@ export type NotValidReason =
   | "account-already-founded";
 
 export type Judgment =
-  | { readonly uid: Hex; readonly valid: true; readonly claims: Claims }
-  | {
-      readonly uid: Hex;
-      readonly valid: false;
-      readonly reason: NotValidReason;
-    };
+  | { readonly valid: true; readonly claims: Claims }
+  | { readonly valid: false; readonly reason: NotValidReason };
+
+/**
+ * Which addresses have founded a Profile. The handlers keep this in the
+ * database and the fixtures keep it in memory. There is no way to remove one,
+ * because revoking a genesis doesn't free its address.
+ */
+export interface Founders {
+  has(address: Address): Promise<boolean>;
+  add(address: Address, profileUid: Hex): Promise<void>;
+}
 
 /** The claims in a genesis's data, or undefined if it doesn't decode. */
 export const decodeClaims = (data: Hex): Claims | undefined => {
@@ -69,20 +69,20 @@ export const decodeClaims = (data: Hex): Claims | undefined => {
 };
 
 /**
- * Judge one genesis. `alreadyFounded` is whether an earlier genesis from the
- * same attester was valid, and it stays true if that genesis is later revoked.
+ * Judge one genesis, and record its founder if it is valid. Call it once for
+ * each genesis, in chain order: block, then log position. Attestations in one
+ * block share a `time`, so time can't order them.
  *
  * The attestation's own faults are checked first, so the reason given for a
  * faulty one never depends on what else its account has done. Anything else
  * unusual, such as a recipient or a refUID, is ignored.
  */
-export const judgeGenesis = (
+export const judgeGenesis = async (
   genesis: Genesis,
-  alreadyFounded: boolean,
-): Judgment => {
-  const { uid } = genesis;
+  founders: Founders,
+): Promise<Judgment> => {
+  const { uid, attester } = genesis;
   const notValid = (reason: NotValidReason): Judgment => ({
-    uid,
     valid: false,
     reason,
   });
@@ -91,27 +91,8 @@ export const judgeGenesis = (
   if (!genesis.revocable) return notValid("not-revocable");
   const claims = decodeClaims(genesis.data);
   if (!claims) return notValid("undecodable-data");
-  if (alreadyFounded) return notValid("account-already-founded");
-  return { uid, valid: true, claims };
-};
+  if (await founders.has(attester)) return notValid("account-already-founded");
 
-const follows = (a: GenesisEvent, b: GenesisEvent): boolean =>
-  b.block > a.block || (b.block === a.block && b.logIndex > a.logIndex);
-
-/**
- * Judge a whole history, which must be in chain order: block, then log
- * position. Attestations in one block share a `time`, so time can't order them.
- */
-export const replayGeneses = (events: readonly GenesisEvent[]): Judgment[] => {
-  const founded = new Set<string>();
-  return events.map((event, i) => {
-    const previous = events[i - 1];
-    if (previous && !follows(previous, event)) {
-      throw new Error(`events are not in chain order at index ${i}`);
-    }
-    const account = event.attester.toLowerCase();
-    const judgment = judgeGenesis(event, founded.has(account));
-    if (judgment.valid) founded.add(account);
-    return judgment;
-  });
+  await founders.add(attester, uid);
+  return { valid: true, claims };
 };
