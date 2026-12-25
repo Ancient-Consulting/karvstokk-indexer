@@ -13,13 +13,12 @@
   "scripts": {
     "replay": "ponder dev --disable-ui",
     "start": "ponder start",
-    "codegen": "ponder codegen",
-    "verify": "node src/verify-uids.ts",
+    "verify": "node scripts/verify-uids.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run"
+    "test": "vitest run --typecheck"
   },
   "dependencies": {
     "hono": "^4.13.28",

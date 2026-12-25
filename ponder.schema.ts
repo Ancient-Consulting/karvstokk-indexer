@@ -1,5 +1,6 @@
 import { onchainTable } from "ponder";
 
+import type { NotValidReason } from "./src/judge.ts";
 import type { SchemaName } from "./src/schemas.ts";
 
 /**
@@ -15,7 +16,7 @@ export const attestation = onchainTable("attestation", (t) => ({
   schema: t.text().$type<SchemaName>().notNull(),
   attester: t.hex().notNull(),
   data: t.hex().notNull(),
-  reason: t.text(),
+  reason: t.text().$type<NotValidReason>(),
   time: t.bigint().notNull(),
   block: t.bigint().notNull(),
 }));

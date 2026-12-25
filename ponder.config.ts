@@ -3,6 +3,9 @@ import { createConfig } from "ponder";
 import { byName, EAS, EAS_ABI } from "./src/schemas.ts";
 import { START_BLOCK } from "./src/start-block.ts";
 
+const PUBLIC_RPC = "https://sepolia.base.org";
+const rpc = process.env["PONDER_RPC_URL"];
+
 /**
  * One deployment indexes one chain. This one is Base Sepolia.
  *
@@ -14,10 +17,13 @@ export default createConfig({
   chains: {
     baseSepolia: {
       id: 84532,
-      rpc: process.env["PONDER_RPC_URL"] ?? "https://sepolia.base.org",
-      // What the public endpoint allows. Stated rather than left for Ponder to
-      // discover, which it does by reading error messages.
-      ethGetLogsBlockRange: 2000,
+      rpc: rpc || PUBLIC_RPC,
+      // What the public endpoint allows. Not set for any other provider: Ponder
+      // works out a provider's limit itself, but only when none is given.
+      ...(rpc ? {} : { ethGetLogsBlockRange: 2000 }),
+      // Ponder can undo a reorg this many seconds deep, and this is its maximum.
+      // It stops at a deeper one, and the database then has to be rebuilt.
+      reorgWindow: 600,
       // One block every two seconds. Asking more often re-reads the same one.
       pollingInterval: 2000,
     },

@@ -1,13 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
-import {
-  type Address,
-  encodeAbiParameters,
-  type Hex,
-  parseAbiParameters,
-} from "viem";
+import type { Address, Hex } from "viem";
 import { describe, expect, it } from "vitest";
 
 import { type Founders, type Genesis, judgeGenesis } from "../src/judge.ts";
+import { encodeClaims } from "./support/claims.ts";
 
 const dir = new URL("./fixtures/", import.meta.url);
 const NAMES = [
@@ -62,10 +58,7 @@ describe("golden fixtures", () => {
 
 it("judges a claim containing NUL without failing", async () => {
   const [event] = load("valid-genesis").events;
-  const data = encodeAbiParameters(
-    parseAbiParameters("string, string, string, string"),
-    ["a\0b", "", "", ""],
-  );
+  const data = encodeClaims("a\0b");
   expect(await judgeGenesis({ ...event!, data }, inMemory())).toMatchObject({
     valid: true,
     claims: { displayName: "a\0b" },

@@ -45,7 +45,7 @@ export const stop = async (child: ChildProcess | undefined) => {
   clearTimeout(force);
 };
 
-export interface GenesisRequest {
+export interface AttestRequest {
   readonly data: Hex;
   readonly expirationTime?: bigint;
   readonly revocable?: boolean;
@@ -118,7 +118,7 @@ export const startChain = async (
     const attest = async (
       account: Address,
       schema: Hex,
-      requests: readonly GenesisRequest[],
+      requests: readonly AttestRequest[],
     ): Promise<Hex[]> => {
       const { abi } = artifact("EAS");
       const data = requests.map((r) => ({
@@ -143,9 +143,10 @@ export const startChain = async (
 
     /**
      * Bury what is there under enough blocks that Ponder replays it as history
-     * instead of following it live. It counts 90 blocks as final here.
+     * instead of following it live: more than the config's reorg window, at Base
+     * Sepolia's two seconds a block, which is the pace Ponder assumes.
      */
-    const finalize = () => client.mine({ blocks: 120, interval: 2 });
+    const finalize = () => client.mine({ blocks: 320, interval: 2 });
 
     return { url, client, accounts, attest, finalize, stop: () => stop(anvil) };
   } catch (error) {

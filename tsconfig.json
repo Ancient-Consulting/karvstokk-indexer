@@ -12,7 +12,7 @@
     "verbatimModuleSyntax": true,
     "forceConsistentCasingInFileNames": true,
 
-    // Nothing here is compiled: `pnpm verify` is `node src/verify-uids.ts`,
+    // Nothing here is compiled: `pnpm verify` is `node scripts/verify-uids.ts`,
     // run straight off the source by Node's type stripping. That is deliberate
     // — a skeptic checking our UIDs should not have to trust a build step —
     // and it is what these two settings encode. `erasableSyntaxOnly` rejects
@@ -37,5 +37,5 @@
 
     "types": ["node"]
   },
-  "include": ["src", "test", "*.ts"]
+  "include": ["src", "scripts", "test", "*.ts"]
 }

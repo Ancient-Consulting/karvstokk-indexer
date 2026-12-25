@@ -3,21 +3,15 @@
  * chain with EAS deployed. What each rule means is the fixtures' job
  * (`judge.test.ts`); this proves the handlers feed the judge what the chain says.
  */
-import { encodeAbiParameters, type Hex, parseAbiParameters } from "viem";
+import type { Hex } from "viem";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { byName, EAS, EAS_ABI } from "../src/schemas.ts";
-import { type GenesisRequest, startChain } from "./support/chain.ts";
+import { type AttestRequest, startChain } from "./support/chain.ts";
+import { encodeClaims } from "./support/claims.ts";
 import { startIndexer } from "./support/indexer.ts";
 
 const GENESIS = byName("ProfileGenesis").uid;
-const claims = (displayName: string) =>
-  encodeAbiParameters(parseAbiParameters("string, string, string, string"), [
-    displayName,
-    "Director",
-    "https://example.com",
-    "",
-  ]);
 
 let chain: Awaited<ReturnType<typeof startChain>>;
 let indexer: ReturnType<typeof startIndexer>;
@@ -25,15 +19,12 @@ let alice: Hex, bob: Hex, carol: Hex;
 let first: Hex, second: Hex, inOneBlock: Hex[], faulty: Hex[], recovered: Hex;
 let other: Hex;
 
-const attestOne = async (
-  account: Hex,
-  schema: Hex,
-  request: GenesisRequest,
-) => {
+const attestOne = async (account: Hex, schema: Hex, request: AttestRequest) => {
   const [uid] = await chain.attest(account, schema, [request]);
   return uid!;
 };
 
+const notFound = { status: 404, body: { error: "not-found" } };
 const valid = (uid: Hex) => ({
   status: 200,
   body: { uid, schema: "ProfileGenesis", valid: true },
@@ -49,18 +40,18 @@ beforeAll(async () => {
   [, alice, bob, carol] = chain.accounts as [Hex, Hex, Hex, Hex];
   const { attest } = chain;
 
-  first = await attestOne(alice, GENESIS, { data: claims("Alice") });
-  second = await attestOne(alice, GENESIS, { data: claims("Again") });
+  first = await attestOne(alice, GENESIS, { data: encodeClaims("Alice") });
+  second = await attestOne(alice, GENESIS, { data: encodeClaims("Again") });
   inOneBlock = await attest(bob, GENESIS, [
-    { data: claims("Bob\0") },
-    { data: claims("Bob, later in the block") },
+    { data: encodeClaims("Bob\0") },
+    { data: encodeClaims("Bob, later in the block") },
   ]);
   faulty = await attest(carol, GENESIS, [
-    { data: claims("Carol"), expirationTime: 4_000_000_000n },
-    { data: claims("Carol"), revocable: false },
+    { data: encodeClaims("Carol"), expirationTime: 4_000_000_000n },
+    { data: encodeClaims("Carol"), revocable: false },
     { data: "0xdeadbeef" },
   ]);
-  recovered = await attestOne(carol, GENESIS, { data: claims("Carol") });
+  recovered = await attestOne(carol, GENESIS, { data: encodeClaims("Carol") });
   other = await attestOne(alice, byName("EnvelopeOpened").uid, {
     data: "0x",
     revocable: false,
@@ -113,9 +104,9 @@ it("answers a Profile with its claims, founding address and founding time", asyn
 it("judges a second genesis from the same account not valid", async () => {
   expect(await attestation(first)).toEqual(valid(first));
   expect(await attestation(second)).toEqual(
-    notValid(second, "account-already-founded"),
+    notValid(second, "address-already-founded"),
   );
-  expect((await indexer.get(`/profiles/${second}`)).status).toBe(404);
+  expect(await indexer.get(`/profiles/${second}`)).toEqual(notFound);
 });
 
 it("orders two in one block by log position, and survives a NUL in a claim", async () => {
@@ -124,7 +115,7 @@ it("orders two in one block by log position, and survives a NUL in a claim", asy
     { displayName: "Bob\0" },
   );
   expect(await attestation(later)).toEqual(
-    notValid(later, "account-already-founded"),
+    notValid(later, "address-already-founded"),
   );
 });
 
@@ -142,21 +133,22 @@ it("gives each fault its reason, and still lets the account found a Profile", as
 
 it("follows new blocks once the replay has caught up", async () => {
   const dave = chain.accounts[4]!;
-  const uid = await attestOne(dave, GENESIS, { data: claims("Dave") });
+  const uid = await attestOne(dave, GENESIS, { data: encodeClaims("Dave") });
   await vi.waitFor(
     async () =>
       expect((await indexer.get(`/profiles/${uid}`)).status).toBe(200),
-    { timeout: 50_000 },
+    { timeout: 120_000 },
   );
-}, 60_000);
+}, 130_000);
 
 it("has not judged an attestation under another schema", async () => {
-  expect((await attestation(other)).status).toBe(404);
+  expect(await attestation(other)).toEqual(notFound);
 });
 
 it("refuses a malformed UID", async () => {
-  expect((await indexer.get("/profiles/0x12")).status).toBe(400);
-  expect((await indexer.get("/attestations/nonsense")).status).toBe(400);
+  const malformed = { status: 400, body: { error: "malformed-uid" } };
+  expect(await indexer.get("/profiles/0x12")).toEqual(malformed);
+  expect(await indexer.get("/attestations/nonsense")).toEqual(malformed);
 });
 
 it.each(["/", "/profiles", "/profiles/", "/attestations", "/graphql"])(

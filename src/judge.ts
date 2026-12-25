@@ -36,7 +36,7 @@ export type NotValidReason =
   | "has-expiry"
   | "not-revocable"
   | "undecodable-data"
-  | "account-already-founded";
+  | "address-already-founded";
 
 export type Judgment =
   | { readonly valid: true; readonly claims: Claims }
@@ -74,7 +74,7 @@ export const decodeClaims = (data: Hex): Claims | undefined => {
  * block share a `time`, so time can't order them.
  *
  * The attestation's own faults are checked first, so the reason given for a
- * faulty one never depends on what else its account has done. Anything else
+ * faulty one never depends on what else its address has done. Anything else
  * unusual, such as a recipient or a refUID, is ignored.
  */
 export const judgeGenesis = async (
@@ -91,7 +91,7 @@ export const judgeGenesis = async (
   if (!genesis.revocable) return notValid("not-revocable");
   const claims = decodeClaims(genesis.data);
   if (!claims) return notValid("undecodable-data");
-  if (await founders.has(attester)) return notValid("account-already-founded");
+  if (await founders.has(attester)) return notValid("address-already-founded");
 
   await founders.add(attester, uid);
   return { valid: true, claims };

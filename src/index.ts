@@ -1,10 +1,15 @@
 /**
  * The Ponder handlers. They fetch, call the judge and store; every rule is in
  * `judge.ts`. Ponder delivers events in chain order (block, then log position)
- * and undoes what a reorg removes.
+ * and undoes what a reorg
+ * removes, up to `reorgWindow` in `ponder.config.ts`.
  */
-import { ponder } from "ponder:registry";
-import { attestation as attestations, founder } from "ponder:schema";
+import { randomBytes } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
+
+import { type Context, ponder } from "ponder:registry";
+import { attestation as attestationTable, founder } from "ponder:schema";
+import { type Hex, toHex } from "viem";
 
 import { judgeGenesis } from "./judge.ts";
 import {
@@ -33,22 +38,38 @@ ponder.on("EAS:setup", async ({ context }) => {
   }
 });
 
+/**
+ * EAS answers an unknown UID with a blank record, which would be judged "not
+ * revocable". A provider that hasn't caught up must not decide a judgment, so
+ * ask again, and stop if it still has nothing.
+ *
+ * Ponder keeps every answer for good, a blank one included, and would repeat it
+ * even after a restart. A repeat is therefore sent from a random address, which
+ * a view function ignores but Ponder sees as a new question.
+ */
+const readAttestation = async (
+  { client }: Pick<Context, "client">,
+  uid: Hex,
+) => {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    if (attempt > 0) await sleep(250 * 2 ** attempt);
+    const attestation = await client.readContract({
+      address: EAS,
+      abi: EAS_ABI,
+      functionName: "getAttestation",
+      args: [uid],
+      ...(attempt > 0 && { account: toHex(randomBytes(20)) }),
+    });
+    if (attestation.uid === uid) return attestation;
+  }
+  throw new Error(`the RPC provider has no attestation ${uid} at its block`);
+};
+
 ponder.on("EAS:Attested", async ({ event, context }) => {
   const { uid } = event.args;
 
   // The event has no expiry, revocability or data, so read the attestation.
-  const attestation = await context.client.readContract({
-    address: EAS,
-    abi: EAS_ABI,
-    functionName: "getAttestation",
-    args: [uid],
-  });
-  // EAS answers an unknown UID with a blank record, which would be judged "not
-  // revocable". A provider that hasn't caught up must not decide a judgment.
-  if (attestation.uid !== uid) {
-    throw new Error(`the RPC provider has no attestation ${uid} at its block`);
-  }
-
+  const attestation = await readAttestation(context, uid);
   const judgment = await judgeGenesis(attestation, {
     has: async (address) =>
       (await context.db.find(founder, { address })) !== null,
@@ -57,7 +78,7 @@ ponder.on("EAS:Attested", async ({ event, context }) => {
     },
   });
 
-  await context.db.insert(attestations).values({
+  await context.db.insert(attestationTable).values({
     uid,
     schema: "ProfileGenesis",
     attester: attestation.attester,

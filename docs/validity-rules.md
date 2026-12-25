@@ -73,7 +73,7 @@ within the block**.
 A `ProfileGenesis` creates a Profile, and its UID is the Profile's identity.
 **An address's first valid `ProfileGenesis` is its only Profile, for good.**
 
-- Later ones from the same address are not valid (`account-already-founded`).
+- Later ones from the same address are not valid (`address-already-founded`).
 - Revoking the first does not free the address. Someone who wants another
   Profile uses another account.
 - Only the address that attested the genesis is used up. One that a binding adds

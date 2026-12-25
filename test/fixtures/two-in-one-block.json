@@ -40,7 +40,7 @@
     {
       "uid": "0x0000000000000000000000000000000000000000000000000000000000000001",
       "valid": false,
-      "reason": "account-already-founded"
+      "reason": "address-already-founded"
     }
   ]
 }
