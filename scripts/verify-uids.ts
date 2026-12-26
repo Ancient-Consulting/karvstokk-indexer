@@ -6,6 +6,8 @@
  * This is the guard on the chain-independence claim: if this passes, a
  * byte-identical registration on any chain yields these same UIDs.
  *
+ * It is outside `src/` because Ponder runs every file in there as a handler.
+ *
  * It lives in this repository rather than beside the registration scripts
  * because "check our UIDs yourself, without trusting us" is the kind of claim
  * that is only worth anything when the code behind it is public:
@@ -18,7 +20,7 @@
  */
 import { encodePacked, keccak256 } from "viem";
 
-import { RESOLVER, SCHEMAS } from "./schemas.ts";
+import { RESOLVER, SCHEMAS } from "../src/schemas.ts";
 
 let failed = 0;
 

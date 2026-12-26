@@ -3,8 +3,8 @@ import prettier from "eslint-config-prettier";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
-// Everything in this repository runs on Node — the UID verifier today, the
-// Ponder handlers at M3. Kept deliberately close to the application repo's
+// Everything in this repository runs on Node: the UID verifier and the Ponder
+// handlers. Kept deliberately close to the application repo's
 // config so a file can move between the two without picking up new complaints.
 export default tseslint.config(
   {

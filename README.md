@@ -1,8 +1,9 @@
 # karvstokk-indexer
 
-> **PRE-RELEASE.** There is no indexer in this repository yet, and
+> **PRE-RELEASE.** The indexer judges Profile geneses and nothing else yet, and
 > [`docs/validity-rules.md`](docs/validity-rules.md) is not yet authoritative —
-> do not build against the rules.
+> do not build against the rules. That changes when production's indexer comes
+> up, not before.
 >
 > **One exception, and it is not pre-release:**
 > [`src/schemas.ts`](src/schemas.ts) is canonical *now*. Those four schema
@@ -35,12 +36,49 @@ through a paid slot. See Rule 4 in the validity rules.
 | | |
 |---|---|
 | [`src/schemas.ts`](src/schemas.ts) | **canonical** EAS constants — the four schema strings, their UIDs, the OP-stack predeploys, the ABI fragments |
-| [`src/verify-uids.ts`](src/verify-uids.ts) | re-derives all four UIDs offline, with no network access |
+| [`scripts/verify-uids.ts`](scripts/verify-uids.ts) | re-derives all four UIDs offline, with no network access |
+| [`src/judge.ts`](src/judge.ts) | the validity rules (pre-release), as plain functions with no framework or network in them |
+| [`src/index.ts`](src/index.ts), [`src/api/`](src/api/index.ts) | the [Ponder](https://ponder.sh) handlers that feed the judge, and the lookups |
+| [`test/fixtures/`](test/fixtures) | golden fixtures: events in, judgments out |
 | [`docs/validity-rules.md`](docs/validity-rules.md) | the derivation rules in English — the prose companion to the handlers |
 | [`LICENSE`](LICENSE) | MIT |
 
-The Ponder handlers and the golden fixtures land here as the milestones that
-produce them are built.
+Bindings, signatures and envelopes land here as the milestones that produce them
+are built.
+
+## Replay the chain yourself
+
+```sh
+pnpm install
+pnpm replay
+```
+
+That replays every `ProfileGenesis` on Base Sepolia, from just before the schema
+was registered, into a local database under `.ponder/`, and then follows new
+blocks. No database server or account is needed. It uses the public RPC endpoint,
+which is rate-limited, so the first run is slow; set `PONDER_RPC_URL` to use a
+provider of your own, which must be able to answer calls at past blocks.
+
+Then ask it, on port 42069:
+
+| | |
+|---|---|
+| `GET /profiles/<uid>` | the Profile's claims, founding address and when it was founded |
+| `GET /attestations/<uid>` | valid, or not valid with the reason |
+| `GET /ready` | 200 once the replay has caught up. Until then, a UID it hasn't reached is a 404 |
+| `GET /status` | the last block indexed, and its time |
+
+There is no route that lists Profiles, and no GraphQL. Revocations aren't read
+yet, so a Profile's answer doesn't say whether it has since been retired.
+
+To run it as a service, use `pnpm start --schema <name>` with `DATABASE_URL` set
+to a Postgres database. Ponder refuses a schema that a different build has used,
+so give each build a new name. It can undo a reorg up to ten minutes deep. It
+stops at a deeper one, and then needs an empty database, its cached chain data
+included.
+
+`pnpm test` runs the fixtures, and then the real handlers against a local chain
+with EAS deployed.
 
 ## Check the UIDs yourself
 
@@ -81,8 +119,9 @@ means something is genuinely wrong and worth hearing about the same day.
 
 ## Precedence
 
-Once the handlers exist, **the code is canonical** and the prose is a reading
-aid: where they disagree, the code wins and the document is the thing to fix.
+**The code wins over the prose**, which is a reading aid: where they disagree,
+the document is the thing to fix. Neither is stable until the pre-release header
+comes off.
 This is stated up front because prose specifications drift behind their
 implementations, and a reader deserves to know which artifact is the real one.
 
